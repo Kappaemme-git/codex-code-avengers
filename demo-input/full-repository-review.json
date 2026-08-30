@@ -1,0 +1,241 @@
+{
+  "review": {
+    "id": "REV-DEMO-001",
+    "generatedAt": "2026-08-30",
+    "mode": "FULL_REPOSITORY_REVIEW",
+    "target": "Demo collaboration API",
+    "repository": "/tmp/collaboration-api",
+    "base": "Not applicable",
+    "summary": "A small Node.js API that lets authenticated users read and update shared workspace records."
+  },
+  "verdict": {
+    "value": "CHANGES_REQUIRED",
+    "confidence": "high",
+    "rationale": "The core is understandable and tested, but one verified authorization bypass must be fixed before release; two bounded scalability and contract risks should follow."
+  },
+  "scope": {
+    "included": [
+      "src/http",
+      "src/services",
+      "src/storage",
+      "tests"
+    ],
+    "excluded": [
+      "node_modules",
+      "coverage",
+      "generated API fixtures"
+    ],
+    "coverage": [
+      {
+        "area": "HTTP and authorization paths",
+        "depth": "deep",
+        "evidence": "Route, middleware, service calls, and negative-path tests inspected"
+      },
+      {
+        "area": "Storage and batch processing",
+        "depth": "deep",
+        "evidence": "Repository implementations and workload loops inspected"
+      },
+      {
+        "area": "CLI administration tools",
+        "depth": "inventory-only",
+        "evidence": "Out of the public request path; commands not executed"
+      }
+    ],
+    "limitations": [
+      "No production database was available; storage behavior was tested against the repository adapter.",
+      "The demo repository is synthetic and exists only to demonstrate report structure."
+    ]
+  },
+  "roster": [
+    {
+      "agent": "NICK FURY",
+      "role": "Review Commander",
+      "status": "COMPLETE",
+      "contribution": "Mapped the repository, scheduled both waves, deduplicated findings, and issued the evidence-backed verdict."
+    },
+    {
+      "agent": "IRON MAN",
+      "role": "Architecture Reviewer",
+      "status": "COMPLETE",
+      "contribution": "Traced HTTP-to-storage data flow and verified the batch-processing design risk with THOR."
+    },
+    {
+      "agent": "CAPTAIN AMERICA",
+      "role": "Quality Reviewer",
+      "status": "COMPLETE",
+      "contribution": "Reviewed service contracts, validation consistency, error behavior, and test quality."
+    },
+    {
+      "agent": "BLACK WIDOW",
+      "role": "Security Reviewer",
+      "status": "COMPLETE",
+      "contribution": "Traced workspace identifiers through authorization and opened the ownership-bypass candidate."
+    },
+    {
+      "agent": "HULK",
+      "role": "Adversarial Tester",
+      "status": "COMPLETE",
+      "contribution": "Reproduced the authorization bypass and rejected one token-comparison false positive."
+    },
+    {
+      "agent": "THOR",
+      "role": "Reliability Reviewer",
+      "status": "COMPLETE",
+      "contribution": "Confirmed unbounded batch concurrency and assessed failure visibility and operational impact."
+    }
+  ],
+  "strengths": [
+    "HTTP handlers are thin and delegate business behavior to explicit services.",
+    "The repository already has focused unit tests for normal workspace operations.",
+    "Storage access is isolated behind one adapter, making the confirmed fixes local."
+  ],
+  "findings": [
+    {
+      "id": "F-001",
+      "severity": "P1",
+      "status": "VERIFIED",
+      "title": "Workspace update trusts a caller-supplied workspace ID",
+      "owner": "BLACK WIDOW",
+      "verifier": "HULK",
+      "location": "src/http/update-workspace.js:42",
+      "impact": "Any authenticated user who knows another workspace ID can update that workspace without membership verification.",
+      "evidence": "The route passes req.body.workspaceId directly to updateWorkspace; the service loads by ID and never checks the authenticated user's membership.",
+      "reproduction": "Focused request with user A's token and workspace B's ID returned 200 and changed workspace B; HULK repeated it twice against a fresh fixture.",
+      "recommendation": "Resolve the workspace through the authenticated membership context and add a negative cross-tenant regression test."
+    },
+    {
+      "id": "F-002",
+      "severity": "P2",
+      "status": "VERIFIED",
+      "title": "Batch export starts every storage read concurrently",
+      "owner": "THOR",
+      "verifier": "IRON MAN",
+      "location": "src/services/export-workspaces.js:28",
+      "impact": "Large accounts can exhaust the database pool and increase latency for unrelated requests.",
+      "evidence": "The service maps the complete workspace list into Promise.all without a concurrency bound; the adapter uses one connection per read.",
+      "reproduction": "A 500-workspace fixture reached 500 concurrent adapter reads, while the configured pool limit is 20.",
+      "recommendation": "Process reads through a bounded concurrency queue aligned with the storage pool and preserve result ordering."
+    },
+    {
+      "id": "F-003",
+      "severity": "P2",
+      "status": "SUPPORTED",
+      "title": "Workspace-name rules differ between create and update",
+      "owner": "CAPTAIN AMERICA",
+      "verifier": "IRON MAN",
+      "location": "src/services/update-workspace.js:17",
+      "impact": "Existing records can enter a state the create path rejects, complicating downstream assumptions and future migrations.",
+      "evidence": "Create rejects blank and over-80-character names through validateWorkspaceName; update performs only a truthiness check.",
+      "reproduction": "Static contract comparison confirmed two separate validation paths; integration execution was unnecessary for the reachable mismatch.",
+      "recommendation": "Use the shared workspace-name validator in both create and update paths and add table-driven contract tests."
+    },
+    {
+      "id": "R-001",
+      "severity": "P2",
+      "status": "UNVERIFIED",
+      "title": "Export retries may duplicate an external delivery",
+      "owner": "THOR",
+      "verifier": "BLACK WIDOW",
+      "location": "src/services/deliver-export.js:51",
+      "impact": "A timeout after remote acceptance could trigger a duplicate customer notification.",
+      "evidence": "The retry loop has no visible idempotency key, but the external provider's deduplication behavior is not represented in the repository.",
+      "reproduction": "Provider sandbox and contract documentation were unavailable, so the end-to-end condition could not be confirmed.",
+      "recommendation": "Confirm the provider contract and add an explicit idempotency key if remote delivery is not already deduplicated."
+    },
+    {
+      "id": "D-001",
+      "severity": "P3",
+      "status": "DISMISSED",
+      "title": "Token comparison might leak timing information",
+      "owner": "BLACK WIDOW",
+      "verifier": "HULK",
+      "location": "src/security/token.js:12",
+      "impact": "Originally proposed as a token-disclosure side channel.",
+      "evidence": "Dismissed after tracing compareToken to the framework's constant-time native verifier; the apparent string comparison exists only in a test helper.",
+      "reproduction": "HULK confirmed the production path never calls the test helper.",
+      "recommendation": "No code change required."
+    }
+  ],
+  "checks": [
+    {
+      "command": "npm test",
+      "result": "PASS",
+      "evidence": "64 existing tests passed."
+    },
+    {
+      "command": "node /tmp/repro-cross-workspace-update.mjs",
+      "result": "FAIL — defect reproduced",
+      "evidence": "Unauthorized update returned 200 and persisted the changed name."
+    },
+    {
+      "command": "node /tmp/measure-export-concurrency.mjs",
+      "result": "FAIL — risk reproduced",
+      "evidence": "Peak concurrent storage reads: 500; configured pool limit: 20."
+    }
+  ],
+  "crossExamination": [
+    {
+      "from": "BLACK WIDOW",
+      "to": "HULK",
+      "item": "F-001",
+      "challenge": "Reproduce a cross-tenant update using only public request inputs.",
+      "outcome": "VERIFIED at P1 with repeatable state change."
+    },
+    {
+      "from": "THOR",
+      "to": "IRON MAN",
+      "item": "F-002",
+      "challenge": "Confirm whether another architectural layer already bounds concurrency.",
+      "outcome": "VERIFIED; no limiter exists before the storage adapter."
+    },
+    {
+      "from": "CAPTAIN AMERICA",
+      "to": "IRON MAN",
+      "item": "F-003",
+      "challenge": "Trace whether update intentionally has a different public contract.",
+      "outcome": "SUPPORTED; API documentation defines one shared name constraint."
+    },
+    {
+      "from": "BLACK WIDOW",
+      "to": "HULK",
+      "item": "D-001",
+      "challenge": "Trace and exercise the production token comparison path.",
+      "outcome": "DISMISSED; the suspected comparison is unreachable in production."
+    },
+    {
+      "from": "THOR",
+      "to": "BLACK WIDOW",
+      "item": "R-001",
+      "challenge": "Determine whether duplicate delivery has customer or privacy impact.",
+      "outcome": "UNVERIFIED pending the external provider contract."
+    }
+  ],
+  "remediation": [
+    {
+      "priority": "1",
+      "finding": "F-001",
+      "action": "Enforce membership-derived workspace access and add a cross-tenant negative test.",
+      "effort": "small"
+    },
+    {
+      "priority": "2",
+      "finding": "F-002",
+      "action": "Bound export concurrency to storage capacity and benchmark the result.",
+      "effort": "medium"
+    },
+    {
+      "priority": "3",
+      "finding": "F-003",
+      "action": "Unify workspace-name validation and add contract tests.",
+      "effort": "small"
+    },
+    {
+      "priority": "4",
+      "finding": "R-001",
+      "action": "Resolve provider idempotency behavior before changing the retry path.",
+      "effort": "investigation"
+    }
+  ],
+  "nextStep": "Fix F-001 first, then run a targeted Codex Code Avengers review of authorization and regression evidence before release."
+}

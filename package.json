@@ -1,0 +1,47 @@
+{
+  "name": "codex-code-avengers",
+  "version": "0.1.0",
+  "description": "Install a six-role AI code review superteam for Codex.",
+  "type": "module",
+  "bin": {
+    "codex-code-avengers": "bin/codex-code-avengers.js"
+  },
+  "scripts": {
+    "demo": "node scripts/generate_report.mjs demo-input/full-repository-review.json outputs/demo-codex-code-avengers-report.md",
+    "test": "node tests/codex-code-avengers.test.mjs"
+  },
+  "files": [
+    "SKILL.md",
+    "agents",
+    "references",
+    "scripts",
+    "bin",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kappaemme-git/codex-code-avengers.git"
+  },
+  "homepage": "https://github.com/Kappaemme-git/codex-code-avengers",
+  "bugs": {
+    "url": "https://github.com/Kappaemme-git/codex-code-avengers/issues"
+  },
+  "keywords": [
+    "codex",
+    "agent-skill",
+    "code-review",
+    "subagents",
+    "multi-agent",
+    "security-review",
+    "pull-request",
+    "developer-tools"
+  ],
+  "author": "Francesco Mistero",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

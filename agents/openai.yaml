@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex Code Avengers"
+  short_description: "Assemble an AI superteam to review your code"
+  default_prompt: "Use $codex-code-avengers to perform a full code review of this repository."
