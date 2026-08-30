@@ -1,5 +1,8 @@
 # Codex Code Avengers
 
+[![npm version](https://img.shields.io/npm/v/codex-code-avengers.svg)](https://www.npmjs.com/package/codex-code-avengers)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Turn Codex into a six-role code review superteam.
 
 Codex Code Avengers does not ask one agent to scan a diff and generate a generic checklist. NICK FURY assembles five visible Codex SubAgents, gives each one an independent review dimension, and makes them challenge one another before a finding reaches the final report.
